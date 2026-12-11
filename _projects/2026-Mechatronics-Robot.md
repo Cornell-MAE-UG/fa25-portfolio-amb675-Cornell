@@ -57,295 +57,295 @@ If we could do the project over again, we would recommend starting early with CA
 
 ## Code
 ```arduino
-#include <avr/io.h>
-#include <avr/interrupt.h>
-#include <util/delay.h>  // Essential for _delay_ms()
+  #include <avr/io.h>
+  #include <avr/interrupt.h>
+  #include <util/delay.h>  // Essential for _delay_ms()
 
-// Global variables for sensor timing
-volatile uint16_t timer_val = 0;
-int dt = 100;     // delay time for loop
-int maxpwm = 19;  // maximum value for OCR2B register
-int minpwm = 8;   // minimum value for OCR2B register
+  // Global variables for sensor timing
+  volatile uint16_t timer_val = 0;
+  int dt = 100;     // delay time for loop
+  int maxpwm = 19;  // maximum value for OCR2B register
+  int minpwm = 8;   // minimum value for OCR2B register
 
-//--- ISR: Reads the timer value to determine frequency/period
-ISR(PCINT0_vect) {
-  if (PINB & (1 << PB0)) {
-    TCNT1 = 0;  // Reset timer on Rising Edge
-  } else {
-    timer_val = TCNT1;  // Store count on Falling Edge
+  //--- ISR: Reads the timer value to determine frequency/period
+  ISR(PCINT0_vect) {
+    if (PINB & (1 << PB0)) {
+      TCNT1 = 0;  // Reset timer on Rising Edge
+    } else {
+      timer_val = TCNT1;  // Store count on Falling Edge
+    }
   }
-}
 
-//--- Initialization: Pins and Timers
-void initRobot() {
-  // Color Sensor Pin: PB0 as input
-  DDRB &= ~(1 << PB0);
-  PCICR |= (1 << PCIE0);  // Enable Pin Change Interrupt 0
+  //--- Initialization: Pins and Timers
+  void initRobot() {
+    // Color Sensor Pin: PB0 as input
+    DDRB &= ~(1 << PB0);
+    PCICR |= (1 << PCIE0);  // Enable Pin Change Interrupt 0
 
-  // Motor Pins: PD5, PD6 and PB1, PB3 as outputs
-  DDRB |= (1 << PB1) | (1 << PB3);
-  DDRD |= (1 << PD5) | (1 << PD6);
+    // Motor Pins: PD5, PD6 and PB1, PB3 as outputs
+    DDRB |= (1 << PB1) | (1 << PB3);
+    DDRD |= (1 << PD5) | (1 << PD6);
 
-  // QTI Sensor Pins: PD2 and PD3 as outputs (initially)
-  DDRD |= (1 << PD2) | (1 << PD7);  //changed to PD7 from PD3
+    // QTI Sensor Pins: PD2 and PD3 as outputs (initially)
+    DDRD |= (1 << PD2) | (1 << PD7);  //changed to PD7 from PD3
 
-  //Micro servo pins: PD3 controls both
-  DDRD |= (1 << PD3);
+    //Micro servo pins: PD3 controls both
+    DDRD |= (1 << PD3);
 
-  // Timer1: Normal mode, Prescaler 1
-  TCCR1A = 0;
-  TCCR1B = (1 << CS10);
-  // Fast PWM, clear on compare
-  TCCR2A = 0b00100011;
-  TCCR2B = 0b00001100;  // prescaler 64
+    // Timer1: Normal mode, Prescaler 1
+    TCCR1A = 0;
+    TCCR1B = (1 << CS10);
+    // Fast PWM, clear on compare
+    TCCR2A = 0b00100011;
+    TCCR2B = 0b00001100;  // prescaler 64
 
-  OCR2A = 249;     // ~20ms period (servo standard)
-  OCR2B = minpwm;  //test maybe exclude
-  TCCR2A = 0b00100001;
-  TCCR2B = 0b00001111;
-  sei();           // Enable global interrupts
-}
+    OCR2A = 249;     // ~20ms period (servo standard)
+    OCR2B = minpwm;  //test maybe exclude
+    TCCR2A = 0b00100001;
+    TCCR2B = 0b00001111;
+    sei();           // Enable global interrupts
+  }
 
-//--- getColor: Period calculation
-int getColor() {
-  PCMSK0 |= (1 << PCINT0);  // Enable interrupt for PB0
-  _delay_ms(10);
-  PCMSK0 &= ~(1 << PCINT0);  // Disable to avoid noise during processing
+  //--- getColor: Period calculation
+  int getColor() {
+    PCMSK0 |= (1 << PCINT0);  // Enable interrupt for PB0
+    _delay_ms(10);
+    PCMSK0 &= ~(1 << PCINT0);  // Disable to avoid noise during processing
 
-  // Math: timer * (1/clock_speed). Assuming 16MHz: 0.0625us per tick.
-  // Period = 2 * timer_val * 0.0625
-  return (int)(2 * timer_val * 0.0625);
-}
+    // Math: timer * (1/clock_speed). Assuming 16MHz: 0.0625us per tick.
+    // Period = 2 * timer_val * 0.0625
+    return (int)(2 * timer_val * 0.0625);
+  }
 
-//--- Movement Functions
-void drive_forward() {
-  PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD5);
-  PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB3);
-}
+  //--- Movement Functions
+  void drive_forward() {
+    PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD5);
+    PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB3);
+  }
 
-void drive_backward() {
-  PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD6);
-  PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB1);
-}
+  void drive_backward() {
+    PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD6);
+    PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB1);
+  }
 
-void drive_L() {
-  PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD6);
-  PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB3);
-}
+  void drive_L() {
+    PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD6);
+    PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB3);
+  }
 
-void drive_R() {
-  PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD5);
-  PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB1);
-}
+  void drive_R() {
+    PORTD = (PORTD & ~((1 << PD5) | (1 << PD6))) | (1 << PD5);
+    PORTB = (PORTB & ~((1 << PB1) | (1 << PB3))) | (1 << PB1);
+  }
 
-void drive_stop() {
-  PORTD &= ~((1 << PD5) | (1 << PD6));
-  PORTB &= ~((1 << PB1) | (1 << PB3));
-}
+  void drive_stop() {
+    PORTD &= ~((1 << PD5) | (1 << PD6));
+    PORTB &= ~((1 << PB1) | (1 << PB3));
+  }
 
-void claw_stop() {
-  OCR2B = 14; //set stop position like partially open
-}
+  void claw_stop() {
+    OCR2B = 14; //set stop position like partially open
+  }
 
-void claw_open() { //fully open
-  OCR2B = 19;  
-  Serial.print("open claw:");
-  Serial.println(OCR2B);
-}
-
-void claw_close() {  //retract
-  Serial.println("close claw");
-  while (OCR2B > 12) {  // loop in one direction
-    OCR2B--;            // increase OCR2B
+  void claw_open() { //fully open
+    OCR2B = 19;  
+    Serial.print("open claw:");
     Serial.println(OCR2B);
-    _delay_ms(dt);
-  }
-  OCR2B = 13;  // adjust this too
-}
-
-void claw_start() { //to fit in box
-
-  Serial.println("claw start");
-  OCR2B = 8;
-}
-//determining our color
-int determineState(int p) {
-  Serial.print("color:");
-  Serial.println(p);
-  if (p < 210) return 2;   // Yellow 
-  if (p >= 210) return 1;  // Blue
-  return 3;                // Other
-}
-
-//--- QTI Sensor Reading
-uint16_t readQTI(uint8_t pin) {
-  uint16_t time = 0;
-  DDRD |= (1 << pin);   // Set as output
-  PORTD |= (1 << pin);  // Drive HIGH
-  _delay_us(10);        // Charge
-
-  DDRD &= ~(1 << pin);   // Set as input
-  PORTD &= ~(1 << pin);  // Disable pull-up
-
-  while (PIND & (1 << pin)) {
-    time++;
-    _delay_us(1);
-    if (time > 2000) break;
   }
 
-  return time;
-}
-void test_servo_reverse() { //this was to find servo positioning not used in comp
-  /*
-    for(int i =3; i <= 4; i++){
-    OCR2B = i;
-    Serial.println(i);
-    _delay_ms(100);
+  void claw_close() {  //retract
+    Serial.println("close claw");
+    while (OCR2B > 12) {  // loop in one direction
+      OCR2B--;            // increase OCR2B
+      Serial.println(OCR2B);
+      _delay_ms(dt);
     }
-  */
-  //OCR2B++;
-  //OCR2B++;
-  TCCR2A = 0b00100001;
-  TCCR2B = 0b00001111;
-  OCR2A = 156;
-
-  // OCR2B register to move the servo
-  OCR2B = minpwm;
-  while (OCR2B < 10) {  // loop in one direction
-    OCR2B++;            // increase OCR2B
-    Serial.println(OCR2B);
-    _delay_ms(1000);
+    OCR2B = 13;  // adjust this too
   }
-}
 
+  void claw_start() { //to fit in box
 
-//MAIN SEQUENCE START
-int main(void) {
-  initRobot();
-  Serial.begin(9600);
-  int halfturn = 1000;
-  //_delay_ms(2000);
-  int startColor = determineState(getColor());
-  _delay_ms(200);
-  claw_open();
-  while (1) {
-    //claw_close();
-    //drive_forward();
-    claw_open();
-    _delay_ms(100);
-    //claw_close();
-    //_delay_ms(1000);
+    Serial.println("claw start");
+    OCR2B = 8;
+  }
+  //determining our color
+  int determineState(int p) {
+    Serial.print("color:");
+    Serial.println(p);
+    if (p < 210) return 2;   // Yellow 
+    if (p >= 210) return 1;  // Blue
+    return 3;                // Other
+  }
 
-    //claw_stop();
-    //Serial.println("claw stop");
-    //_delay_ms(000);
+  //--- QTI Sensor Reading
+  uint16_t readQTI(uint8_t pin) {
+    uint16_t time = 0;
+    DDRD |= (1 << pin);   // Set as output
+    PORTD |= (1 << pin);  // Drive HIGH
+    _delay_us(10);        // Charge
 
-    uint16_t qti_right = readQTI(PD2);
-    uint16_t qti_left = readQTI(PD3);
-    Serial.print("qti_right");
-    Serial.println(qti_right);
-    Serial.print("qti_left");
-    Serial.println(qti_left);
-    //open claw
+    DDRD &= ~(1 << pin);   // Set as input
+    PORTD &= ~(1 << pin);  // Disable pull-up
 
-    //claw_stop();
-    //until left corner
-    //detect edge of board
-    while (qti_left < 650 && qti_right < 650) {  //not black
-      drive_forward();
-      _delay_ms(50);
-      drive_stop();
-      qti_right = readQTI(PD2);
-      qti_left = readQTI(PD3);
+    while (PIND & (1 << pin)) {
+      time++;
+      _delay_us(1);
+      if (time > 2000) break;
     }
-    //turn
-    drive_R();
-    _delay_ms(halfturn / 2);
-    drive_stop();
 
-    //until opp color
-    while (determineState(getColor()) == startColor) {
-      if (qti_left > 650) {
-        drive_R();
-        _delay_ms(30);
-        drive_stop();
-      }
-      else if (qti_right > 650) { //if hit black turn to stay on board
-        drive_L();
-        _delay_ms(30);
-        drive_stop();
-      }
-      drive_forward();
-      _delay_ms(50);
-      drive_stop();
-      qti_right = readQTI(PD2);
-      qti_left = readQTI(PD3);
-    }
-    //turn
-    drive_R();
-    _delay_ms(halfturn / 2);
-    drive_stop();
-    //drive until opp edge
-    qti_right = readQTI(PD2);
-    qti_left = readQTI(PD3);
-    int tb = 0;
-    while (qti_left < 650 && qti_right < 650) {  //not black
-      drive_forward();
-      tb = tb + 50;
-      _delay_ms(50);
-      drive_stop();
-      qti_right = readQTI(PD2);
-      qti_left = readQTI(PD3);
-      Serial.println(tb);
-      if (tb == 4000) { //in case qti doesnt detect black stop so we don't drive off board
-        Serial.println("TB STOP");
-        _delay_ms(100);
-
-        claw_stop();
-        _delay_ms(100);
-        claw_stop();      // turn off servo
-
-        while (1);        // stay here until the match ends
-      }
-    }
-    drive_stop();
-    _delay_ms(100);
-    claw_stop();
-    _delay_ms(100);
-
-    while (1);        // 4. Stay here until the match ends    /*
-
+    return time;
+  }
+  void test_servo_reverse() { //this was to find servo positioning not used in comp
     /*
-      drive_forward();
-      _delay_ms(1470*2);
-      drive_stop();
-      _delay_ms(1000000);
-      //turn
+      for(int i =3; i <= 4; i++){
+      OCR2B = i;
+      Serial.println(i);
+      _delay_ms(100);
+      }
     */
+    //OCR2B++;
+    //OCR2B++;
+    TCCR2A = 0b00100001;
+    TCCR2B = 0b00001111;
+    OCR2A = 156;
 
-    /*
+    // OCR2B register to move the servo
+    OCR2B = minpwm;
+    while (OCR2B < 10) {  // loop in one direction
+      OCR2B++;            // increase OCR2B
+      Serial.println(OCR2B);
+      _delay_ms(1000);
+    }
+  }
+
+
+  //MAIN SEQUENCE START
+  int main(void) {
+    initRobot();
+    Serial.begin(9600);
+    int halfturn = 1000;
+    //_delay_ms(2000);
+    int startColor = determineState(getColor());
+    _delay_ms(200);
+    claw_open();
+    while (1) {
+      //claw_close();
+      //drive_forward();
+      claw_open();
+      _delay_ms(100);
+      //claw_close();
+      //_delay_ms(1000);
+
+      //claw_stop();
+      //Serial.println("claw stop");
+      //_delay_ms(000);
+
+      uint16_t qti_right = readQTI(PD2);
+      uint16_t qti_left = readQTI(PD3);
+      Serial.print("qti_right");
+      Serial.println(qti_right);
+      Serial.print("qti_left");
+      Serial.println(qti_left);
+      //open claw
+
+      //claw_stop();
+      //until left corner
+      //detect edge of board
+      while (qti_left < 650 && qti_right < 650) {  //not black
+        drive_forward();
+        _delay_ms(50);
+        drive_stop();
+        qti_right = readQTI(PD2);
+        qti_left = readQTI(PD3);
+      }
+      //turn
       drive_R();
       _delay_ms(halfturn / 2);
       drive_stop();
 
-      while (qti_left < 650 && qti_right < 650) {  //not black
-      drive_forward();
-      _delay_ms(50);
+      //until opp color
+      while (determineState(getColor()) == startColor) {
+        if (qti_left > 650) {
+          drive_R();
+          _delay_ms(30);
+          drive_stop();
+        }
+        else if (qti_right > 650) { //if hit black turn to stay on board
+          drive_L();
+          _delay_ms(30);
+          drive_stop();
+        }
+        drive_forward();
+        _delay_ms(50);
+        drive_stop();
+        qti_right = readQTI(PD2);
+        qti_left = readQTI(PD3);
+      }
+      //turn
+      drive_R();
+      _delay_ms(halfturn / 2);
       drive_stop();
+      //drive until opp edge
       qti_right = readQTI(PD2);
       qti_left = readQTI(PD3);
-      }
+      int tb = 0;
+      while (qti_left < 650 && qti_right < 650) {  //not black
+        drive_forward();
+        tb = tb + 50;
+        _delay_ms(50);
+        drive_stop();
+        qti_right = readQTI(PD2);
+        qti_left = readQTI(PD3);
+        Serial.println(tb);
+        if (tb == 4000) { //in case qti doesnt detect black stop so we don't drive off board
+          Serial.println("TB STOP");
+          _delay_ms(100);
 
-      if (qti_left > 650 && qti_right > 650) {  //on black
-      drive_stop();
-      while (1)
-        ;
+          claw_stop();
+          _delay_ms(100);
+          claw_stop();      // turn off servo
+
+          while (1);        // stay here until the match ends
+        }
       }
-      claw_close();
+      drive_stop();
+      _delay_ms(100);
       claw_stop();
-    */
+      _delay_ms(100);
+
+      while (1);        // 4. Stay here until the match ends    /*
+
+      /*
+        drive_forward();
+        _delay_ms(1470*2);
+        drive_stop();
+        _delay_ms(1000000);
+        //turn
+      */
+
+      /*
+        drive_R();
+        _delay_ms(halfturn / 2);
+        drive_stop();
+
+        while (qti_left < 650 && qti_right < 650) {  //not black
+        drive_forward();
+        _delay_ms(50);
+        drive_stop();
+        qti_right = readQTI(PD2);
+        qti_left = readQTI(PD3);
+        }
+
+        if (qti_left > 650 && qti_right > 650) {  //on black
+        drive_stop();
+        while (1)
+          ;
+        }
+        claw_close();
+        claw_stop();
+      */
+    }
   }
-}
 ```
 
 
